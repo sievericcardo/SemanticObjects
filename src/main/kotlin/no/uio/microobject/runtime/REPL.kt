@@ -426,6 +426,55 @@ class REPL(private val settings: Settings) {
         commands["ask"] = ask
         commands["a"] = ask
 
+        val odrl = Command(
+            "odrl",
+            this,
+            {str ->
+                val parameters = mutableMapOf<String, MutableList<String>>()
+                val parameterNames = listOf("userId", "subjectId", "actionType", "purposeId", "attributes")
+                var canExecute = true
+
+                parameterNames.forEachIndexed { index, name ->
+                    val nextParam = parameterNames.getOrNull(index + 1)
+
+                    val regex = if (nextParam != null) {
+                        "$name=(.*?)(?=\\s+$nextParam=|$)"
+                    } else {
+                        "$name=(.*)"
+                    }
+
+                    val match = Regex(regex).find(str)
+
+                    if (match == null) {
+                        printRepl("Error: Missing required parameter '$name'")
+                        canExecute = false
+                    } else {
+                        parameters[name] = match.groupValues[1]
+                            .trim()
+                            .split(Regex("\\s+"))
+                            .filter { it.isNotEmpty() }.toMutableList()
+                    }
+                }
+
+                if (canExecute) {
+                    printRepl(
+                        interpreter!!.odrlQuery(
+                            parameters["userId"]!![0],
+                            parameters["subjectId"]!![0],
+                            parameters["actionType"]!![0],
+                            parameters["purposeId"]!![0],
+                            parameters["attributes"]!!
+                        ).first.toString()
+                    )
+                }
+                false
+            },
+            "add params",
+            requiresParameter = true
+        )
+        commands["odrl"] = odrl
+        commands["o"] = odrl
+
         commands["plot"] = Command(
             "plot",
             this,
